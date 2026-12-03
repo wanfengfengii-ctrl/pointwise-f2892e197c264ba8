@@ -1,0 +1,15 @@
+{
+  "open": {
+    "session": "weekend",
+    "windows": ["w1"],
+    "desks": {"left": "left", "right": "right"}
+  },
+  "proof": {
+    "pattern": "社区纸艺彩窗",
+    "left": [{"label": "A1", "mm": 12}, {"label": "A2", "mm": 12}],
+    "right": [{"label": "B1", "mm": 6}, {"label": "B2", "mm": 18}],
+    "pairs": [["A1", "B1"], ["A1", "B2"], ["A2", "B1"]]
+  },
+  "initial": {"left": ["A1"], "right": ["B1", "B2"]},
+  "revision": {"left": ["A1", "A2"], "right": ["B1"]}
+}
