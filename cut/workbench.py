@@ -3,7 +3,7 @@ from html import escape
 from cut.choices import close_option, commit_cut
 from cut.forms import parse_cut_form, render_cut_form
 from cut.receipts import case_outcome
-from paper_core import data_block, page, url
+from paper_core import Problem, data_block, page, url
 
 
 def _receipt_link(result):
@@ -31,8 +31,11 @@ def cut_page(store, session, window):
     return page(heading, summary + ''.join(choices))
 
 
-def choose(store, submitted):
+def choose(store, submitted, practice=None):
     action = parse_cut_form(submitted)
+    if practice is not None and practice.is_case(action.session, action.window):
+        raise Problem(409, 'practice_window',
+                     '该拼窗已开办先裁练习，普通实裁/闭止入口不得绕办，请使用练习工作页')
     operation = commit_cut if action.operation == 'cut' else close_option
     return operation(store, action)
 

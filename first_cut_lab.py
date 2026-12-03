@@ -182,6 +182,38 @@ def baseline(lab):
                       "ordinary_archive": result["pair"]}, ensure_ascii=False))
 
 
+def serve_bootstrap(lab):
+    """为浏览器办理预置周末样例：开课、冻结校样并绑定 w1/w2，不发普通领页。
+
+    教师在教室主页“开办先裁练习”面板提交预填候选即可走新流程；
+    也可用 tests.first_demo 复演完整办件。
+    """
+    from tests.support import sample
+    fixture = sample()
+    opening = {**fixture['open'], 'windows': ['w1', 'w2']}
+    opened = lab.api('/open', opening)
+    proof = lab.api('/freeze', fixture['proof'])
+    bindings = {}
+    for window in ('w1', 'w2'):
+        bindings[window] = lab.api('/bind', {'session': lab.session, 'window': window,
+                                             'proof': proof['id']})
+    hint = {
+        'ready': True,
+        'classroom': lab.classroom.origin,
+        'session': lab.session,
+        'windows': ['w1', 'w2'],
+        'proof': proof['id'],
+        'first_open_example': {
+            'session': lab.session, 'window': 'w1',
+            'candidates': {'left': ['A1', 'A2'], 'right': ['B1', 'B2']},
+        },
+        'entries': opened.get('entries', {}),
+    }
+    print('FIRST_CUT_SERVE_READY ' + json.dumps(hint, ensure_ascii=False, sort_keys=True),
+          flush=True)
+    return hint
+
+
 def main():
     parser = argparse.ArgumentParser(description="纸艺拼窗的环回演练和浏览器入口")
     parser.add_argument("mode", choices=("baseline", "serve"))
@@ -195,6 +227,10 @@ def main():
             baseline(lab)
         else:
             print(lab.classroom.origin, flush=True)
+            try:
+                serve_bootstrap(lab)
+            except Exception as exc:  # 预置失败不应阻止手工办理页面
+                print(f"FIRST_CUT_SERVE_BOOTSTRAP_FAILED {exc!r}", flush=True)
             try:
                 done.wait()
             except KeyboardInterrupt:

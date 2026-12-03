@@ -58,3 +58,13 @@ POST 使用 UTF-8 `application/json`。`session` 与 `window` 一起标识拼窗
 - `GET /cut_page?session=…&window=…` 显示本桌办件。`POST /choose` 受理表单的 `operation`、`session`、`window`、`grant_id`、`choice`。选裁和闭止在同一桌库写事务中排序。一次闭止作用于该拼窗在本桌的对应裁口，旧版补投仍保留闭止。实裁后网页回显固定单。
 - `GET /receipt?id=…` 从原桌端读取实际单或闭止结论。教室台按已登记的桌端和领页出处核对，重复收件沿用原结论。可暂扣读取而继续办理本桌操作。
 - 无效输入返回 400，未知课次、办件或单号返回 404，冲突、错窗、错侧或不具备资格返回 409。业务错误包含 `error` 和 `message`。教室台暂时无法访问指定桌端回报时返回 503，原资格继续生效。正式验收根据冻结配对表和两张实裁单，不以毫米数相等代替试拼关系。
+
+## 先裁练习
+
+`FIRST_CUT.md` 是先裁练习的办理约定；实现位于 `firstcut/` 包，复用同一套课次、冻结稿、桌库和正式回报。
+
+- 教室台 `POST /first/open` 在**已绑冻结稿且未发普通领页**的拼窗上开办练习：固定左右候选（两侧非空、未知裁口 400、每项在对侧候选中至少有冻结表确认的搭档，否则 409），向两桌投递固定候选与对桌协调地址，返回 `entries` 工作页和 `delivery`（`delivered`/`unknown`）。同窗同候选重投原办件，改报候选 409。练习窗的普通 `initialize_issue`、`edit`、`issue_page`、桌端 `/grants` 与 `/choose` 一律 409，不能绕办；普通窗与旧留样不变。
+- 裁桌 `GET /cut_page` 在练习窗显示练习工作页；JSON 入口为 `GET /first/state`、`POST /first/claim`（200 带许可号 / 202 待核 / 409 另一桌获准）、`POST /first/inspect`（核对桌正式首裁单，不可读时 202 待核，串窗串桌失格 409，未知号 404）、`POST /first/cut`（先裁凭本桌唯一许可；接裁须核到同窗首裁单且选择在冻结相容候选内；同号同参复领原单，同号改参或改办理 409；无许可、不相容 409 且不添实裁）、`GET /first/request`。
+- 许可号由获胜申请的侧别与请求号确定性派生，两桌经 `/first/peer/sync` 交换申请集合后收敛为全窗唯一许可；失答/丢包只落待核，原号重投核回同一结果。获准桌可断开对桌先裁一次；接裁桌凭 `GET /receipt` 与 `/first/link` 核对首裁原单。
+- 教室台原 `POST /receipt` 自动识别练习窗并核收原单与承接链；原 `POST /assemble` 对练习窗校验两张原单属于同一许可、先裁/接裁角色与首尾链及冻结配对，`GET /archive` 的练习留样额外含 `practice.permission_id`、`practice.first_side`、`practice.first_receipt_id` 与完整首裁单。各台重开原库可经 `/first/state`、`/first/request` 与 `/archive` 续办查回。
+- 练习核验在 `tests/test_first_cut.py`（含中继断连、`drop_next` 丢包、双桌争抢收敛、串窗借用、重开续办）；课堂演示 `python3 -B -m tests.first_demo` 走完整样例并打印 JSON；`python3 -B -m tests.demo` 依次运行普通回归演示与练习演示。`python3 -B first_cut_lab.py serve` 启动三台环回服务并预置 `weekend` 的 `w1/w2` 校样绑定，教室主页提供“开办先裁练习”表单。

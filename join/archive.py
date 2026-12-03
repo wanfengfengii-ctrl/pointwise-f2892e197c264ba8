@@ -27,6 +27,20 @@ class AssemblyRecord:
         return asdict(self)
 
 
+class ArchiveView:
+    """验收留样视图：普通窗只有固定验收字段；练习窗额外携带练习承接信息。"""
+
+    def __init__(self, record, practice=None):
+        self.record = record
+        self.practice = practice
+
+    def data(self):
+        data = self.record.data()
+        if self.practice is not None:
+            data = {**data, 'practice': self.practice}
+        return data
+
+
 def seal_assembly(connection, window, actuals, pair):
     record = AssemblyRecord('fit-' + uuid4().hex, window.session, window.window, window.proof,
                             list(pair), actuals.left.data(), actuals.right.data())
@@ -35,13 +49,24 @@ def seal_assembly(connection, window, actuals, pair):
     return record
 
 
-def archive(connection, record_id):
+def _load_document(connection, record_id):
     row = connection.execute('SELECT document FROM assemblies WHERE id = ?', (record_id,)).fetchone()
     require(row is not None, 404, 'unknown_assembly', '未找到该验收留样')
-    return AssemblyRecord(**json.loads(row['document']))
+    return json.loads(row['document'])
+
+
+def archive(connection, record_id):
+    document = _load_document(connection, record_id)
+    practice = document.pop('practice', None)
+    record = AssemblyRecord(**document)
+    return ArchiveView(record, practice)
 
 
 def read_window_acceptance(connection, session, window):
     row = connection.execute('SELECT document FROM assemblies WHERE session = ? AND window = ?',
                              (session, window)).fetchone()
-    return AssemblyRecord(**json.loads(row['document'])) if row is not None else None
+    if row is None:
+        return None
+    document = json.loads(row['document'])
+    document.pop('practice', None)
+    return AssemblyRecord(**document)

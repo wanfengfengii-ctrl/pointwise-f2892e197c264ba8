@@ -42,6 +42,8 @@ class DeskStore:
     def receive_grant(self, document):
         grant = read_grant_delivery(document)
         require((grant.desk, grant.side) == (self.desk, self.side), 409, 'wrong_desk', '这份领页属于另一桌')
+        require(not self.is_practice_window(grant.session, grant.window), 409,
+                'practice_window', '该拼窗是先裁练习窗，不接受普通领页投递')
         with self.db.transaction(write=True) as connection:
             key = (grant.session, grant.window)
             case = connection.execute('SELECT proof FROM local_cases WHERE session = ? AND window = ?', key).fetchone()
@@ -61,6 +63,17 @@ class DeskStore:
                     INSERT INTO local_grants VALUES (:id, :session, :window, :desk, :side, :proof, :revision, :choice)
                 ''', grant.data())
         return {'grant_id': grant.id}
+
+    def is_practice_window(self, session, window):
+        with self.db.transaction() as connection:
+            exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'first_cases'").fetchone()
+            if exists is None:
+                return False
+            row = connection.execute(
+                'SELECT 1 FROM first_cases WHERE session = ? AND window = ?',
+                (session, window)).fetchone()
+            return row is not None
 
     def get_case(self, connection, session, window):
         rows = connection.execute('''

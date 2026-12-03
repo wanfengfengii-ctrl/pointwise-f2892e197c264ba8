@@ -43,13 +43,16 @@ def main():
             result = run(lab.start())
         finally:
             lab.stop()
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        from tests.first_demo import run_practice
+        practice = run_practice()
+        print('POINTWISE_FIRST_CUT_DEMO ' + json.dumps(practice, ensure_ascii=False, sort_keys=True))
     except AssertionError as exc:
         print(f'业务检查失败：{exc}', file=sys.stderr)
         return 1
     except (OSError, HTTPException, sqlite3.Error, RuntimeError) as exc:
         print(f'演示环境或运行失败：{exc}', file=sys.stderr)
         return 2
-    print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
 
 
